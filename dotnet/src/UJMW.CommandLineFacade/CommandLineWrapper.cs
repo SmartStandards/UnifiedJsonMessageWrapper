@@ -229,29 +229,10 @@ namespace UJMW.CommandLineFacade {
           break;
 
         // Parse: methodName [paramsJson] [#taskId]
-        string methodName = null;
-        string paramsJson = "{}";
-        string taskId = null;
-
-        // Find first space (method name ends), and last space before #taskId (if present)
-        int firstSpace = line.IndexOf(' ');
-        int lastHash = line.LastIndexOf('#');
-
-        if (firstSpace < 0) {
-          // Only method name
-          methodName = line.Trim();
-        } else {
-          methodName = line.Substring(0, firstSpace).Trim();
-          if (lastHash > firstSpace) {
-            // There is a taskId at the end
-            taskId = line.Substring(lastHash).Trim();
-            paramsJson = line.Substring(firstSpace + 1, lastHash - firstSpace - 1).Trim();
-          } else {
-            // No taskId, everything after first space is paramsJson
-            paramsJson = line.Substring(firstSpace + 1).Trim();
-          }
-          if (string.IsNullOrEmpty(paramsJson)) paramsJson = "{}";
-        }
+        string methodName;
+        string paramsJson;
+        string taskId;
+        ParseStdInRequestLine(line, out methodName, out paramsJson, out taskId);
 
         // Start each invocation in a separate task
         var task = Task.Run(() => {
@@ -278,6 +259,53 @@ namespace UJMW.CommandLineFacade {
         tasks.Add(task);
       }
       Task.WaitAll(tasks.ToArray());
+    }
+
+    /// <summary>
+    /// Parses a request line of the stdio protocol: 'methodName [paramsJson] [#taskId]'.
+    /// A trailing '#...' fragment is only taken as task id, if it cannot be a part of the JSON
+    /// (a fragment taken from inside the JSON object always contains at least its closing '}').
+    /// This keeps every previously valid syntax (including '{...}#taskId' without whitespace),
+    /// but prevents a '#' inside of JSON string values from being misinterpreted (debt D-02).
+    /// </summary>
+    internal static void ParseStdInRequestLine(string line, out string methodName, out string paramsJson, out string taskId) {
+
+      paramsJson = "{}";
+      taskId = null;
+
+      int firstSpace = line.IndexOf(' ');
+
+      if (firstSpace < 0) {
+        // Only method name
+        methodName = line.Trim();
+        return;
+      }
+
+      methodName = line.Substring(0, firstSpace).Trim();
+
+      int lastHash = line.LastIndexOf('#');
+      bool hasTaskId = false;
+
+      if (lastHash > firstSpace) {
+        string candidate = line.Substring(lastHash);
+        if (candidate.IndexOf('}') < 0 && candidate.IndexOf('"') < 0) {
+          hasTaskId = true;
+        }
+      }
+
+      if (hasTaskId) {
+        taskId = line.Substring(lastHash).Trim();
+        paramsJson = line.Substring(firstSpace + 1, lastHash - firstSpace - 1).Trim();
+      }
+      else {
+        // No taskId, everything after first space is paramsJson
+        paramsJson = line.Substring(firstSpace + 1).Trim();
+      }
+
+      if (string.IsNullOrEmpty(paramsJson)) {
+        paramsJson = "{}";
+      }
+
     }
 
     // Helper to get default value for a type

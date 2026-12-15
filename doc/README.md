@@ -168,5 +168,6 @@ That is the whole core. Everything below is **optional** and activated either by
 - [Decision: HTTP verbs for execution control](decisions/decision-http-verbs-for-execution-control.md)
 - [Epic: Long-running operations](epics/epic-long-running-operations.md) (design rationale)
 - [Epic: Async queue mode](epics/epic-async-queue-mode.md) (design rationale and decision log)
+- [Epic: Command-line bridge – handshake and console coexistence](epics/epic-commandline-console-coexistence.md) (concept; development guide in skill `ujmw-commandline-bridge-development`)
 
 The epics are the **design records** (rationale, alternatives, decision ids). The documents under `features/` are the **user guides** for the implemented state.

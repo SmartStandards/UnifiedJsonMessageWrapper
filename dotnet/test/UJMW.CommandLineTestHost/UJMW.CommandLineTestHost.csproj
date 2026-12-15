@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>UJMW.CommandLineTestHost</AssemblyName>
+    <RootNamespace>UJMW.CommandLineTestHost</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\UJMW.CommandLineFacade.net8.0\UJMW.CommandLineFacade.net8.0.csproj" />
+  </ItemGroup>
+
+</Project>

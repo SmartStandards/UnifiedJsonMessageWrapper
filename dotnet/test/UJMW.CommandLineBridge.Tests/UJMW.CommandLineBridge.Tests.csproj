@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>UJMW.CommandLineBridge.Tests</AssemblyName>
+    <RootNamespace>UJMW.CommandLineBridge.Tests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="MSTest" Version="3.11.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\UJMW.CommandLineFacade.net8.0\UJMW.CommandLineFacade.net8.0.csproj" />
+    <ProjectReference Include="..\..\src\UJMW.DynamicClient.net8.0\UJMW.DynamicClient.net8.0.csproj" />
+    <ProjectReference Include="..\UJMW.CommandLineTestHost\UJMW.CommandLineTestHost.csproj" />
+  </ItemGroup>
+
+</Project>

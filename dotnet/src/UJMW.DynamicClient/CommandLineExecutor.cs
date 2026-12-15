@@ -79,6 +79,10 @@ namespace System {
         _PersistentReader = _PersistentProcess.StandardOutput;
         _PersistentCts = new CancellationTokenSource();
 
+        // stderr must be drained continuously, otherwise a full pipe buffer blocks the child process (debt D-20)
+        _PersistentProcess.ErrorDataReceived += (s, e) => { };
+        _PersistentProcess.BeginErrorReadLine();
+
         // Start background task to read output lines and dispatch to waiting tasks
         Task.Run(() => PersistentProcessOutputLoop(_PersistentCts.Token));
       }
@@ -123,7 +127,9 @@ namespace System {
                 _PendingTasks.Remove(taskId);
               }
             }
-            tcs?.SetResult(payload);
+            if (tcs != null) {
+              tcs.TrySetResult(payload);
+            }
           }
         }
       } catch (Exception ex) {
@@ -193,7 +199,7 @@ namespace System {
       // Prepare process start info
       var psi = new ProcessStartInfo {
         FileName = exePath,
-        Arguments = $"\"{uniqueMethodNameOnTransportLayer}\" \"{paramsJson.Replace("\"", "\\\"")}\"",
+        Arguments = QuoteCommandLineArgument(uniqueMethodNameOnTransportLayer) + " " + QuoteCommandLineArgument(paramsJson),
         RedirectStandardOutput = true,
         RedirectStandardError = true,
         UseShellExecute = false,
@@ -206,8 +212,10 @@ namespace System {
           if (process == null)
             throw new InvalidOperationException("Failed to start process.");
 
+          // stderr is read concurrently, otherwise a full stderr pipe buffer would deadlock both processes (debt D-23)
+          Task<string> errorReadTask = process.StandardError.ReadToEndAsync();
           string rawJsonResponse = process.StandardOutput.ReadToEnd();
-          string error = process.StandardError.ReadToEnd();
+          string error = errorReadTask.GetAwaiter().GetResult();
           process.WaitForExit();
 
           if (process.ExitCode != 0) {
@@ -510,7 +518,50 @@ namespace System {
           _PersistentCts?.Cancel();
           _PersistentCts?.Dispose();
         }
+
+        // pending calls would otherwise wait forever, because no response can be received anymore (debt D-22)
+        foreach (TaskCompletionSource<string> tcs in _PendingTasks.Values) {
+          tcs.TrySetException(new ObjectDisposedException(nameof(CommandLineExecutor), "The executor was disposed while the call was pending."));
+        }
+        _PendingTasks.Clear();
+
       }
+    }
+
+    /// <summary>
+    /// Quotes a single argument according to the Windows command line parsing rules
+    /// (backslashes are only escaped when they precede a quote or the closing quote, see debt D-24).
+    /// For arguments without backslashes the result is identical to the former simple quoting.
+    /// </summary>
+    internal static string QuoteCommandLineArgument(string argument) {
+
+      StringBuilder sb = new StringBuilder();
+      sb.Append('"');
+
+      int pendingBackslashes = 0;
+      foreach (char c in argument) {
+
+        if (c == '\\') {
+          pendingBackslashes++;
+          continue;
+        }
+
+        if (c == '"') {
+          sb.Append('\\', pendingBackslashes * 2 + 1);
+          sb.Append('"');
+        }
+        else {
+          sb.Append('\\', pendingBackslashes);
+          sb.Append(c);
+        }
+
+        pendingBackslashes = 0;
+      }
+
+      sb.Append('\\', pendingBackslashes * 2);
+      sb.Append('"');
+
+      return sb.ToString();
     }
   }
 }
