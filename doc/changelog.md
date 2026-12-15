@@ -9,6 +9,19 @@ This files contains a version history including all changes relevant for semanti
 
 
 
+## v 5.8.1
+released **2026-11-13**, including:
+ - Bugfix: AcceptNoChannelProvided in combination with NO other AllowedSideChannel never called the DefaultsGetter
+ - Bugfix (command-line bridge, server): a '#' inside of JSON string values was misinterpreted as task id in the persistent stdio mode (D-02)
+ - Bugfix (command-line bridge, client): unread stderr could block the child process / deadlock the caller in persistent and per-call mode (D-20, D-23)
+ - Bugfix (command-line bridge, client): Dispose() now fails pending persistent calls with an ObjectDisposedException instead of letting them wait forever (D-22)
+ - Bugfix (command-line bridge, client): per-call arguments are quoted according to the Windows command line rules, JSON values containing quotes/backslashes now arrive intact (D-24)
+ - Bugfix (command-line bridge, client): duplicate responses for the same task id no longer throw inside the output loop (D-28)
+ - Fix: restored references lost in a merge (DynamicController -> DynamicClient dependency required by the queue mode, ASP.NET Core framework reference of the test projects) and re-applied the newer package versions (Newtonsoft.Json 13.0.4, SmartStandards.Logging 3.4.4)
+ - known open topics of the command-line bridge: see [backlog.md](backlog.md) (TODO-CLI-*)
+
+
+
 ## v 5.8.0
 released **2026-11-10**, including:
  - **new Feature**: alternate AuthHeaderEvaluator with extended params (apiGroupName and additional responseHeaders) + opt-in for per-request trace-message

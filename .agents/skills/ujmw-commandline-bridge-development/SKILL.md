@@ -110,13 +110,13 @@ Severity: **H** = can hang, corrupt results or call the wrong code; **M** = wron
 | Id | Sev | Finding | Location |
 |---|---|---|---|
 | D-01 | H | Invalid parameter JSON is silently replaced by `{}` (`catch { paramObj = new JObject(); }`). A method with only optional parameters is then **executed with defaults** instead of rejecting the request. | `InvokeServiceMethod` |
-the JSON gets truncated and the response gets a bogus prefix. **FIXED (P0):** a trailing `#...` fragment is only taken as task id if it contains neither `}` nor `"` (`ParseStdInRequestLine`); all previously valid syntaxes incl. `{...}#T1` are preserved. | `ProcessStdIn` |
+| D-02 | H | `#` parsing in stdio mode takes the **last** `#` after the first blank as task id; a `#` inside a JSON string value is misinterpreted, the JSON gets truncated and the response gets a bogus prefix.
 | D-03 | M | Candidate lookup by `Key.StartsWith(methodName + "\|")` over a merged global cache; candidate order is undefined, first convertible overload wins; methods with the same name in different registered services collide silently. | `RebuildMethodCache`, `InvokeServiceMethod` |
 | D-04 | M (verify) | `ref`/`out` handling: `IsByRef` types are converted with `ToObject(paramInfo.ParameterType)` (by-ref type) → likely conversion failure for `ref` parameters, so the overload is skipped. On fault, `out`/`ref` values are set to `paramInfo.DefaultValue` (`DBNull` for non-optional parameters). | `InvokeServiceMethod` |
 | D-05 | M | Fault text is `ex.Message + innerMessage` without separator; because `MethodInfo.Invoke` wraps exceptions, the result starts with the generic `TargetInvocationException` message. | `InvokeServiceMethod` |
 | D-06 | M | Dispatch/transport errors are plain text `Error: ...` instead of a UJMW-shaped answer; exit code is always `0` in one-shot mode. Clients get a generic "no valid JSON" exception. | `InvokeFromCommandLine`, `ProcessStdIn` |
 | D-07 | M | Stdout is shared with service code and any host output (banner, logging to console) → protocol pollution. | whole host |
-non-ASCII request content may be corrupted (verify per target framework). **CONFIRMED, DEFERRED:** reproduced on Windows; an unconditional switch to UTF-8 would break existing clients that write with the default code page, so the change is bound to the negotiated handshake (P1). Target test is `[Ignore]`d. | `InvokeFromCommandLine`, `ProcessStdIn` |
+| D-08 | M | Only `Console.OutputEncoding` is set to UTF-8; the input encoding stays at the default code page, so non-ASCII request content may be corrupted (verify per target framework).
 | D-09 | L | A contract method called `STOP`/`stop` is unreachable in stdio mode. | `ProcessStdIn` |
 | D-10 | L | Static global state; `RegisterService` clears and rebuilds the cache (not safe while requests are processed); service registry cannot be isolated in tests. | class level |
 | D-11 | M (verify) | Outgoing **response** sidechannel (`OutgoingResponseSideChannelConfiguration`) seems not to be applied by `InvokeServiceMethod`. | `(Setup)` vs. `InvokeServiceMethod` |
@@ -126,15 +126,15 @@ non-ASCII request content may be corrupted (verify per target framework). **CONF
 
 | Id | Sev | Finding | Location |
 |---|---|---|---|
-its pipe buffer fills and the child blocks → all calls hang. **FIXED (P0):** stderr is drained via `BeginErrorReadLine`. | `StartPersistentProcess` |
-(e.g. response without task id, child stuck). **OPEN:** an opt-in timeout needs a public API extension (decision pending). | `InvokeCallPersistent` |
-callers waiting at that time hang forever. **FIXED (P0):** `Dispose` fails pending calls with `ObjectDisposedException`. | `Dispose`, `OnPersistentProcessExited` |
-classic redirect deadlock when the child writes much to stderr. **FIXED (P0):** stderr is read concurrently. | `InvokeCallPerCall` |
-command-line length limit (~32 K chars) is not considered. **PARTIALLY FIXED (P0):** quoting follows the Windows rules (`QuoteCommandLineArgument`, identical output for arguments without backslashes); the length limit is still open. Note: values with quotes previously failed with 'No suitable overload' - now they work. | `InvokeCallPerCall` |
+| D-20 | H | Persistent mode redirects stderr but never reads it; when the child writes enough to stderr, its pipe buffer fills and the child blocks → all calls hang.
+| D-21 | H | No timeout in persistent mode: a call waits forever if its task id never arrives (e.g. response without task id, child stuck).
+| D-22 | H | `Dispose()` stops the process but does not fail pending calls; callers waiting at that time hang forever.
+| D-23 | H | Per-call mode reads stdout to the end and only then stderr → classic redirect deadlock when the child writes much to stderr.
+| D-24 | H | Per-call argument quoting only escapes `"`, not backslashes before quotes (Windows rules), and the command-line length limit (~32 K chars) is not considered.
 | D-25 | M | Response detection heuristics (`StartsWith("{") && Contains("\"return\"")`); legacy plain-text `Error:` answers lose their meaning. | both modes |
 | D-26 | M | `catch { return jsonLine; }` returns the raw string as method result when deserialization fails → `InvalidCastException` in the proxy far away from the cause. | both modes |
 | D-27 | M | Auto-restart after unexpected exit with swallowed exceptions; restart loops are invisible; the process is started in the constructor (side effect, exceptions from the constructor). | `OnPersistentProcessExited`, ctor |
-stdin encoding of the child is not set explicitly. **PARTIALLY FIXED (P0):** `TrySetResult` is used; stdin encoding is bound to D-08. | `PersistentProcessOutputLoop`, `StartPersistentProcess` |
+| D-28 | M | `SetResult` throws on a duplicate response for the same task id and kills the output loop; the stdin encoding of the child is not set explicitly.
 | D-29 | L | Request building and response parsing are duplicated between `PerCall` and `Persistent` (≈150 lines each). | both modes |
 | D-30 | L | Public types live in namespace `System` (`CommandLineExecutor`, `CommandLineCallMode`) – kept for compatibility, but new types should not follow this. | file level |
 
